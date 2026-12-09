@@ -1,0 +1,17 @@
+
+[healthy traffic] status=ok window=600 drifted=[]
+   MedInc      PSI=0.022  KS p=0.36
+   AveOccup    PSI=0.017  KS p=0.91
+   AveRooms    PSI=0.015  KS p=0.13
+   prediction  PSI=0.007  mean=2.127
+
+[after MedInc x1.6] status=drift window=1000 drifted=['MedInc']
+   MedInc      PSI=0.344  KS p=2.8e-39
+   AveRooms    PSI=0.015  KS p=0.3
+   Longitude   PSI=0.012  KS p=0.18
+   prediction  PSI=0.122  mean=2.462
+
+Prometheus gauges:
+   feature_psi{feature="MedInc"} 0.34378678832548504
+   prediction_psi 0.12225963753297373
+   drift_detected 1.0

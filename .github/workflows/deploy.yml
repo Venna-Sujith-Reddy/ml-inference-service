@@ -1,0 +1,53 @@
+name: Deploy to AWS (manual)
+
+# Builds the image, pushes it to ECR tagged with the git SHA, and applies Terraform with that tag.
+# Requires repository variable AWS_DEPLOY_ROLE_ARN (an IAM role trusting GitHub's OIDC provider) plus
+# the network inputs below. Never runs automatically: workflow_dispatch only.
+# NOTE: this workflow has not been run against a real AWS account.
+on:
+  workflow_dispatch:
+    inputs:
+      vpc_id: { description: "VPC id", required: true }
+      public_subnet_ids: { description: 'JSON list, e.g. ["subnet-a","subnet-b"]', required: true }
+      task_subnet_ids: { description: "JSON list of task subnets", required: true }
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - uses: hashicorp/setup-terraform@v3
+      - name: Ensure ECR repository exists
+        working-directory: infra/terraform
+        run: |
+          terraform init
+          terraform apply -auto-approve -target=aws_ecr_repository.this \
+            -var vpc_id=${{ inputs.vpc_id }} -var 'public_subnet_ids=${{ inputs.public_subnet_ids }}' \
+            -var 'task_subnet_ids=${{ inputs.task_subnet_ids }}' -var image_tag=${{ github.sha }}
+      - name: Build and push
+        run: |
+          REPO=$(terraform -chdir=infra/terraform output -raw ecr_repository_url)
+          docker build -t "$REPO:${{ github.sha }}" .
+          docker push "$REPO:${{ github.sha }}"
+      - name: Roll out
+        working-directory: infra/terraform
+        run: |
+          terraform apply -auto-approve \
+            -var vpc_id=${{ inputs.vpc_id }} -var 'public_subnet_ids=${{ inputs.public_subnet_ids }}' \
+            -var 'task_subnet_ids=${{ inputs.task_subnet_ids }}' -var image_tag=${{ github.sha }}
+      - name: Smoke test
+        run: |
+          URL=$(terraform -chdir=infra/terraform output -raw alb_dns_name)
+          for i in $(seq 1 30); do curl -fs "http://$URL/readyz" && exit 0; sleep 10; done; exit 1

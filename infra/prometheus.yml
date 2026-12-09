@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: inference
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["inference:8000"]
+
+# Example alert rules (load with rule_files:)
+#   - alert: InferenceP95LatencyHigh
+#     expr: histogram_quantile(0.95, sum(rate(inference_request_latency_seconds_bucket{endpoint="/v1/predict"}[5m])) by (le)) > 0.25
+#     for: 10m
+#   - alert: DataDriftDetected
+#     expr: drift_detected == 1
+#     for: 15m

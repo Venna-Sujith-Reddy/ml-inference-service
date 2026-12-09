@@ -1,0 +1,24 @@
+# Local stack: the service plus Prometheus scraping /metrics.
+#   docker compose up --build
+#   service:    http://localhost:8000/docs      prometheus: http://localhost:9090
+services:
+  inference:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      LOG_LEVEL: INFO
+      DRIFT_WINDOW: "1000"
+      DRIFT_MIN_SAMPLES: "200"
+      DRIFT_PSI_THRESHOLD: "0.25"
+    read_only: true
+    tmpfs: [/tmp]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    ports: ["9090:9090"]
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on: [inference]

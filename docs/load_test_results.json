@@ -1,0 +1,70 @@
+{
+  "setup": "1 uvicorn worker, OMP_NUM_THREADS=1, load generator on the same laptop (Apple silicon, 10 cores), 10 s per row, default INFO logging + prediction log to file",
+  "results": [
+    {
+      "concurrency": 1,
+      "batch": 1,
+      "requests": 3834,
+      "errors": 0,
+      "rps": 383.4,
+      "predictions_per_s": 383.4,
+      "p50_ms": 2.59,
+      "p95_ms": 2.85,
+      "p99_ms": 3.09,
+      "max_ms": 20.12,
+      "mean_ms": 2.61
+    },
+    {
+      "concurrency": 8,
+      "batch": 1,
+      "requests": 2425,
+      "errors": 0,
+      "rps": 242.1,
+      "predictions_per_s": 242.1,
+      "p50_ms": 32.65,
+      "p95_ms": 42.34,
+      "p99_ms": 50.76,
+      "max_ms": 73.59,
+      "mean_ms": 33.02
+    },
+    {
+      "concurrency": 32,
+      "batch": 1,
+      "requests": 2321,
+      "errors": 0,
+      "rps": 229.7,
+      "predictions_per_s": 229.7,
+      "p50_ms": 132.4,
+      "p95_ms": 197.32,
+      "p99_ms": 360.26,
+      "max_ms": 938.87,
+      "mean_ms": 138.61
+    },
+    {
+      "concurrency": 8,
+      "batch": 10,
+      "requests": 2378,
+      "errors": 0,
+      "rps": 237.4,
+      "predictions_per_s": 2374.2,
+      "p50_ms": 33.51,
+      "p95_ms": 40.92,
+      "p99_ms": 45.37,
+      "max_ms": 57.29,
+      "mean_ms": 33.67
+    },
+    {
+      "concurrency": 8,
+      "batch": 100,
+      "requests": 1472,
+      "errors": 0,
+      "rps": 146.7,
+      "predictions_per_s": 14665.3,
+      "p50_ms": 54.06,
+      "p95_ms": 63.52,
+      "p99_ms": 74.55,
+      "max_ms": 87.79,
+      "mean_ms": 54.52
+    }
+  ]
+}

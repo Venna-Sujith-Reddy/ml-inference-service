@@ -1,0 +1,12 @@
+.venv
+.git
+__pycache__
+.pytest_cache
+.sk_data
+logs
+tests
+scripts
+infra
+docs
+training
+*.md
