@@ -164,10 +164,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         report = app.state.monitor.report()
         metrics.drift_window.set(report["window_size"])
         metrics.drift_detected.set(1 if report["status"] == "drift" else 0)
-        for name, f in report["features"].items():
-            metrics.feature_psi.labels(feature=name).set(f["psi"])
-        if report["prediction"]:
-            metrics.prediction_psi.set(report["prediction"]["psi"])
+        if report["features"]:
+            for name, f in report["features"].items():
+                metrics.feature_psi.labels(feature=name).set(f["psi"])
+        else:
+            # Not enough traffic in the window (e.g. right after /v1/drift/reset). Drop the per-feature
+            # series instead of leaving the last values up, which would keep a dashboard showing old drift.
+            metrics.feature_psi.clear()
+        metrics.prediction_psi.set(report["prediction"]["psi"] if report["prediction"] else float("nan"))
         if report["status"] == "drift":
             log_event(app_log, logging.WARNING, "data drift detected", drifted_features=report["drifted_features"],
                       window=report["window_size"])
