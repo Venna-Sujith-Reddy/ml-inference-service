@@ -57,6 +57,9 @@ class DriftMonitor:
         self._cache_at = 0.0
         self._cache_seconds = cache_seconds
         self._seen = 0
+        # Bumped by reset(). A report that was being computed when reset() ran describes traffic that
+        # no longer counts, so it must not be cached (see report()).
+        self._generation = 0
 
     def record(self, rows: np.ndarray, preds: np.ndarray) -> None:
         with self._lock:
@@ -70,6 +73,7 @@ class DriftMonitor:
             self._buf_x.clear()
             self._buf_p.clear()
             self._cache = None
+            self._generation += 1
 
     @property
     def total_seen(self) -> int:
@@ -82,6 +86,7 @@ class DriftMonitor:
                 return self._cache
             X = np.array(self._buf_x) if self._buf_x else np.empty((0, len(self.feature_names)))
             P = np.array(self._buf_p)
+            generation = self._generation
         n = len(X)
         base = {"window_size": n, "psi_threshold": self.psi_threshold}
         if n < self.min_samples:
@@ -107,5 +112,8 @@ class DriftMonitor:
                                "drifted": pp > self.psi_threshold, "mean": float(P.mean())},
             }
         with self._lock:
-            self._cache, self._cache_at = result, now
+            # Statistics are computed outside the lock. If reset() ran meanwhile, caching this result would
+            # keep serving pre-reset drift for up to cache_seconds, so only cache it if nothing changed.
+            if generation == self._generation:
+                self._cache, self._cache_at = result, now
         return result

@@ -95,3 +95,57 @@ def test_false_alarm_rate_on_clean_windows(reference_rows):
         mon.record(hold[idx], model.predict(hold[idx]))
         alarms += mon.report(force=True)["status"] == "drift"
     assert alarms / trials <= 0.02
+
+
+def test_reset_clears_stale_drift_metrics(client, reference_rows):
+    shifted = reference_rows[:800].copy()
+    shifted[:, FEATURES.index("MedInc")] = np.clip(shifted[:, FEATURES.index("MedInc")] * 1.8, 0, 50)
+    _send(client, shifted)
+    text = client.get("/metrics").text
+    assert "drift_detected 1.0" in text and 'feature_psi{feature="MedInc"}' in text
+
+    assert client.post("/v1/drift/reset").json() == {"status": "reset"}
+    text = client.get("/metrics").text
+    assert "drift_detected 0.0" in text
+    assert "drift_window_size 0.0" in text
+    assert "feature_psi{" not in text  # old per-feature PSI values are gone, not frozen
+    assert "prediction_psi NaN" in text
+    assert client.get("/v1/drift").json()["status"] == "insufficient_data"
+
+
+def test_report_racing_a_reset_is_not_cached(reference_rows, monkeypatch):
+    """A report computed from pre-reset traffic must not be served from the cache after reset()."""
+    import json
+    from pathlib import Path
+
+    import joblib
+
+    import app.monitoring as monitoring
+    from app.monitoring import DriftMonitor
+
+    root = Path(__file__).resolve().parents[1]
+    card = json.loads((root / "artifacts" / "model_card.json").read_text())
+    ref = np.load(root / "artifacts" / "reference.npz")
+    model = joblib.load(root / "artifacts" / "model.joblib")
+    mon = DriftMonitor(card["feature_names"], card["drift_reference"], ref["X"], ref["pred"],
+                       window=500, min_samples=200, cache_seconds=60.0)
+    rows = reference_rows[:500]
+    mon.record(rows, model.predict(rows))
+
+    real_ks = monitoring.stats.ks_2samp
+    calls = {"n": 0}
+
+    def ks_that_resets_midway(a, b):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            mon.reset()  # another request resets the window while statistics are being computed
+        return real_ks(a, b)
+
+    monkeypatch.setattr(monitoring.stats, "ks_2samp", ks_that_resets_midway)
+    stale = mon.report(force=True)
+    assert stale["window_size"] == 500  # the in-flight report still describes the old window
+    monkeypatch.setattr(monitoring.stats, "ks_2samp", real_ks)
+
+    after = mon.report()  # not forced: would hit the cache if the stale report had been stored
+    assert after["status"] == "insufficient_data"
+    assert after["window_size"] == 0

@@ -45,7 +45,7 @@ service runs immediately; `python training/train.py` rebuilds them.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest -q                                   # 25 tests
+pytest -q                                   # 27 tests
 OMP_NUM_THREADS=1 uvicorn app.main:create_app --factory --port 8000
 
 curl -s localhost:8000/v1/predict -H 'content-type: application/json' -d '{"instances":[
